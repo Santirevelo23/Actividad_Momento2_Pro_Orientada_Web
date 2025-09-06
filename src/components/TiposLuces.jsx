@@ -1,187 +1,98 @@
-import React, { useEffect, useRef } from 'react';
-import { useLoader } from "@react-three/fiber";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
-import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import GUI from 'lil-gui'; //controlar la intensidad de la luz ambiental
-import { RectAreaLightHelper } from 'three/examples/jsm/helpers/RectAreaLightHelper.js';
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
+import React, { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { GUI } from "lil-gui";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-const ThreeScene = () => {
-    const gltf = useLoader(GLTFLoader, "/assets/RobotExpressive.glb");
-    const mountRef = useRef(null);
+const TiposLuces = () => {
+  const mountRef = useRef(null);
 
-    useEffect(() => {
-        // Verificar que el elemento existe
-        if (!mountRef.current) return;
+  useEffect(() => {
+    // Escena
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x202020);
 
-        /**
-         * Base
-         */
-        const scene = new THREE.Scene();
+    // Cámara
+    const camera = new THREE.PerspectiveCamera(
+      75,
+      mountRef.current.clientWidth / mountRef.current.clientHeight,
+      0.1,
+      1000
+    );
+    camera.position.set(3, 2, 5);
+    camera.lookAt(0, 1, 0);
 
-        // Tamaño
-        const sizes = {
-            width: window.innerWidth,
-            height: window.innerHeight
-        };
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(
+      mountRef.current.clientWidth,
+      mountRef.current.clientHeight
+    );
+    renderer.shadowMap.enabled = true;
+    mountRef.current.appendChild(renderer.domElement);
 
-        /**
-         * Camera
-         */
-        const camera = new THREE.PerspectiveCamera(75, sizes.width / sizes.height, 0.1, 100);
-        camera.position.set(1, 1, 2);
-        scene.add(camera);
+    // Controles de órbita (para rotar y hacer zoom con el mouse)
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; // movimiento más suave
 
-        /**
-         * Renderer
-         */
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(sizes.width, sizes.height);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        mountRef.current.appendChild(renderer.domElement);
+    // Esfera
+    const sphereMaterial = new THREE.MeshStandardMaterial({ color: 0x00aaff });
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 32, 32),
+      sphereMaterial
+    );
+    sphere.position.set(0, 1, 0);
+    sphere.castShadow = true;
+    scene.add(sphere);
 
-        // Agregar el modelo GLB a la escena
-        scene.add(gltf.scene);
+    // Base
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(15, 15),
+      new THREE.MeshStandardMaterial({ color: 0x888888 })
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = 0;
+    plane.receiveShadow = true;
+    scene.add(plane);
 
-        // Asegurar que el modelo se renderice con las luces y sombras
-        gltf.scene.traverse((child) => {
-            if (child.isMesh) {
-                child.castShadow = true;
-                child.receiveShadow = true;
-            }
-        });
+    // Luces
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1);
+    scene.add(ambientLight);
 
-        // Posicionar el modelo en la escena
-        gltf.scene.position.set(0.5, -0.7, -1);
-        gltf.scene.scale.set(0.3, 0.3, 0.3);
+    const pointLight = new THREE.PointLight(0xffffff, 1);
+    pointLight.position.set(3, 5, 3);
+    pointLight.castShadow = true;
+    scene.add(pointLight);
 
+    // GUI
+    const gui = new GUI();
+    gui.add(ambientLight, "intensity", 0, 3, 0.1).name("Ambient Intensity");
+    gui
+      .addColor({ color: ambientLight.color.getHex() }, "color")
+      .name("Ambient Color")
+      .onChange((value) => ambientLight.color.set(value));
 
-        /**
-         * Lights
-         */
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5); // Color blanco, intensidad 0.5
-        scene.add(ambientLight);
+    gui.add(pointLight, "intensity", 0, 5, 0.1).name("Point Intensity");
 
-        const directionalLight = new THREE.DirectionalLight(0xffcc00, 0.7);
-        directionalLight.position.set(1, 1, 1);
-        scene.add(directionalLight);
+    gui
+      .addColor({ color: sphereMaterial.color.getHex() }, "color")
+      .name("Sphere Color")
+      .onChange((value) => sphereMaterial.color.set(value));
 
-        const hemisphereLight = new THREE.HemisphereLight(0x0000ff, 0xff0000, 0.6);
-        scene.add(hemisphereLight);
+    // Animación
+    const animate = () => {
+      requestAnimationFrame(animate);
+      controls.update(); //actualizar la cámara con controles
+      renderer.render(scene, camera);
+    };
+    animate();
 
-        const pointLight = new THREE.PointLight(0xff9000, 1, 10, 2);
-        pointLight.position.set(0, 1, 1);
-        scene.add(pointLight);
+    return () => {
+      mountRef.current.removeChild(renderer.domElement);
+      gui.destroy();
+    };
+  }, []);
 
-        const spotLight = new THREE.SpotLight(0x78ff00, 2, 10, Math.PI * 0.1, 0.25, 1);
-        spotLight.position.set(0, 2, 3);
-        scene.add(spotLight);
-
-        RectAreaLightUniformsLib.init();
-        const rectAreaLight = new THREE.RectAreaLight(0x4e00ff, 5, 3, 3);
-        rectAreaLight.position.set(-1.5, 0, 1.5);
-        scene.add(rectAreaLight);
-
-        /**
-         * Helpers
-         */
-        const hemisphereLightHelper = new THREE.HemisphereLightHelper(hemisphereLight, 0.2);
-        scene.add(hemisphereLightHelper);
-
-        const directionalLightHelper = new THREE.DirectionalLightHelper(directionalLight, 0.2);
-        scene.add(directionalLightHelper);
-
-        const pointLightHelper = new THREE.PointLightHelper(pointLight, 0.2);
-        scene.add(pointLightHelper);
-
-        const rectAreaLightHelper = new RectAreaLightHelper(rectAreaLight);
-        scene.add(rectAreaLightHelper);
-        /**
-         * Objects
-         */
-        const material = new THREE.MeshStandardMaterial({ roughness: 0.4 });
-
-        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 32), material);
-        sphere.position.x = -1.5;
-
-        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), material);
-        const torus = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.2, 32, 64), material);
-        torus.position.x = 1.5;
-
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), material);
-        plane.rotation.x = -Math.PI * 0.5;
-        plane.position.y = -0.65;
-
-        scene.add(sphere, cube, torus, plane);
-
-        /**
-         * Controls
-         */
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-
-        /**
-         * GUI (Lil-GUI)
-         */
-        const gui = new GUI();
-        // Luz ambiental: intensidad y color
-        gui.add(ambientLight, "intensity", 0, 3, 0.1).name("Ambient Intensity");
-        gui.addColor({ color: ambientLight.color.getHex() }, "color")
-            .name("Ambient Color")
-            .onChange((value) => ambientLight.color.set(value));
-
-        // Luz puntual: intensidad
-        gui.add(pointLight, "intensity", 0, 5, 0.1).name("Point Intensity");
-
-        /**
-         * Resize Handling
-         */
-        const handleResize = () => {
-            sizes.width = window.innerWidth;
-            sizes.height = window.innerHeight;
-
-            camera.aspect = sizes.width / sizes.height;
-            camera.updateProjectionMatrix();
-
-            renderer.setSize(sizes.width, sizes.height);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        };
-        window.addEventListener('resize', handleResize);
-
-
-        /**
-         * Animate
-         */
-        const clock = new THREE.Clock();
-        const tick = () => {
-            const elapsedTime = clock.getElapsedTime();
-
-            sphere.rotation.y = 0.1 * elapsedTime;
-            cube.rotation.y = 0.1 * elapsedTime;
-            torus.rotation.y = 0.1 * elapsedTime;
-
-            sphere.rotation.x = 0.15 * elapsedTime;
-            cube.rotation.x = 0.15 * elapsedTime;
-            torus.rotation.x = 0.15 * elapsedTime;
-
-            controls.update();
-            renderer.render(scene, camera);
-            requestAnimationFrame(tick);
-        };
-        tick();
-
-        /**
-         * Cleanup on Unmount
-         */
-        return () => {
-            gui.destroy();
-            window.removeEventListener('resize', handleResize);
-            mountRef.current.removeChild(renderer.domElement);
-        };
-    }, []);
-
-    return <div ref={mountRef} />;
+  return <div ref={mountRef} style={{ width: "100%", height: "100vh" }} />;
 };
 
-export default ThreeScene;
+export default TiposLuces;

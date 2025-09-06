@@ -10,6 +10,11 @@ import Luces from "./pages/Luces";
 import Sombras from "./pages/Sombras";
 import Efectos from "./pages/Efectos";
 import Laboratorio1 from "./pages/Laboratorio1";
+import Practica2 from "./pages/practica_2";
+import Practica3 from "./pages/Practica_3";
+import Practica4 from "./pages/Practica_4";
+import Practica5 from "./pages/Practica_5";
+import Practica6 from "./pages/Practica_6";
 
 
 const routes = [
@@ -23,6 +28,12 @@ const routes = [
   { path: "sombras", element: <Sombras /> },
   { path: "efectos", element: <Efectos /> },
   { path: "laboratorio1", element: <Laboratorio1 /> },
+  { path: "Practica1", element: <Ejercicio4 /> },
+  { path: "Practica2", element: <Practica2 /> },
+  { path: "Practica3", element: <Practica3 /> },
+  { path: "Practica4", element: <Practica4 /> },
+  { path: "Practica5", element: <Practica5 /> },
+  { path: "Practica6", element: <Practica6 /> },
 
 ];
 
